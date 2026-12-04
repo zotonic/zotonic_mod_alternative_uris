@@ -165,6 +165,6 @@ select_best([], _BestSize, {_Path, RscId, IsPerm}) ->
 select_best([ {Path, _, _} = New | Rest ], BestSize, Best) ->
     PathSize = size(Path),
     case PathSize > BestSize of
-        true -> select_best(Rest, Path, New);
+        true -> select_best(Rest, PathSize, New);
         false -> select_best(Rest, BestSize, Best)
     end.
