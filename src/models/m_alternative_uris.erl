@@ -127,7 +127,7 @@ get_dispatch(Path, Context) ->
 
 insert(RscId, AltUris, Context) ->
     Current = z_db:q("
-                    select host,path 
+                    select host,path
                     from alternative_uris
                     where rsc_id = $1",
                     [RscId],
@@ -156,9 +156,9 @@ insert(RscId, AltUris, Context) ->
                                 fun({H,P}) ->
                                     z_db:q("
                                         insert into alternative_uris
-                                            (rsc_id, host, path)
+                                            (rsc_id, host, path, is_permanent)
                                         values
-                                            ($1, $2, $3)",
+                                            ($1, $2, $3, true)",
                                         [RscId, H, P],
                                         Ctx)
                                 end,
@@ -217,7 +217,7 @@ install(Context) ->
                         rsc_id integer not null,
                         host character varying(80) not null,
                         path character varying(200) not null,
-                        is_permanent bool not null default false,
+                        is_permanent bool not null default true,
                         created timestamp with time zone not null default current_timestamp,
 
                         primary key (id),
