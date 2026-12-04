@@ -104,10 +104,16 @@ use the normal resource editing APIs and their permission checks.
 
 -include_lib("zotonic_core/include/zotonic.hrl").
 
-%% @doc Update the lookup table for alternative uris
+%% @doc Update the lookup table for alternative uris. The props only hold the
+%% changed properties, so the table is only updated when the alternative uris
+%% are part of the update. Other updates keep the existing aliases.
 observe_pivot_update(#pivot_update{ id = Id }, Props, Context) ->
-    AltUris = maps:get(<<"alternative_uris">>, Props, <<>>),
-    m_alternative_uris:insert(Id, AltUris, Context),
+    case maps:find(<<"alternative_uris">>, Props) of
+        {ok, AltUris} ->
+            m_alternative_uris:insert(Id, AltUris, Context);
+        error ->
+            ok
+    end,
     Props.
 
 %% @doc Called when the host didn't match any site config
