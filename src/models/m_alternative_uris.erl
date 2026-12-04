@@ -18,6 +18,78 @@
 %% limitations under the License.
 
 -module(m_alternative_uris).
+-moduledoc(#{
+    zotonic_keywords => [
+        "reference", "backend_developer", "model", "routing_and_redirects", "url"
+    ]
+}).
+-moduledoc("
+Store and look up resource aliases for `mod_alternative_uris`. This model exposes
+direct Erlang functions only: it has no template, HTTP or MQTT model callbacks.
+Its functions do not perform ACL checks and are intended for trusted server code.
+
+## Lookups
+
+```erlang
+m_alternative_uris:get_dispatch(<<\"/old-page\">>, Context).
+% {RscId, IsPermanent} or undefined
+
+m_alternative_uris:list_dispatch_host(
+    <<\"old.example.com\">>, <<\"/old-page\">>, Context).
+% [{Path, RscId, IsPermanent}, ...]
+```
+
+`get_dispatch/2` looks up a path-only alias. `list_dispatch_host/3` returns all
+rows for the lowercased hostname with either the requested path or an empty path;
+it returns `[]` when none match. Results are not ordered. The dispatch observer
+chooses the most specific match. Both lookups remove one leading slash and
+truncate the requested path to 190 characters.
+
+## Updating aliases
+
+`insert(RscId, AltUris, Context)` synchronizes the resource's lookup rows with
+newline-separated binary text. It HTML-unescapes and parses the input, removes
+obsolete aliases and inserts new ones in a database transaction. An unchanged
+set returns `ok`; otherwise the function returns the transaction result. New rows
+default to `is_permanent = false`, while retained rows keep their existing value.
+An empty or undefined value removes all aliases for the resource.
+
+Normally, update the resource's `alternative_uris` property through `m_rsc:update/3`
+and let the module's pivot observer call `insert/3`. Calling `insert/3` directly
+does not update the resource property and does not check edit permission.
+
+`alt_uris/1`, exported for testing, parses binary text into a sorted, deduplicated
+list of `{Host, Path}` binary pairs. For example:
+
+```erlang
+m_alternative_uris:alt_uris(<<\"/old-page\">>).
+% [{<<>>, <<\"old-page\">>}]
+```
+
+Input forms map to stored host/path pairs as follows:
+
+| Input line | Host | Path |
+| --- | --- | --- |
+| `/old-page` | empty | `old-page` |
+| `//old.example.com/old-page` | `old.example.com` | `old-page` |
+| `https://old.example.com/old-page` | `old.example.com` | `old-page` |
+| `//old.example.com/` | `old.example.com` | empty |
+
+The `//` prefix introduces a hostname without a scheme. An empty host denotes
+a path-only alias; an empty path with a host denotes a fallback for every path
+on that host. A bare hostname without `//`, `http://` or `https://` is treated
+as a path. Multiple forms can be combined as newline-separated input.
+
+It trims lines, ignores empty entries, lowercases URL hostnames and truncates
+paths to 190 characters. HTTP, HTTPS and protocol-relative URLs are parsed with
+`uri_string:parse/1`; their scheme, query and fragment are ignored. Other entries
+are treated as paths. A URL parse result without host and path fields is logged
+and retained as a path-only entry. This helper does not HTML-unescape its input.
+
+`install/1` creates the lookup table and indexes if absent and returns `ok`.
+The module invokes it during schema management. Lookup rows reference resources
+with cascading deletion.
+").
 -author("Marc Worrell <marc@worrell.nl>").
 
 -export([

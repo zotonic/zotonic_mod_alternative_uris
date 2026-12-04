@@ -1,9 +1,9 @@
 %% @author Marc Worrell <marc@worrell.nl>
-%% @copyright 2015-2022 Marc Worrell
+%% @copyright 2015-2026 Marc Worrell
 %% @doc Support alternative uris and hostnames for a resource
 %% @enddoc
 
-%% Copyright 2015-2022 Marc Worrell
+%% Copyright 2015-2026 Marc Worrell
 %%
 %% Licensed under the Apache License, Version 2.0 (the "License");
 %% you may not use this file except in compliance with the License.
@@ -18,6 +18,75 @@
 %% limitations under the License.
 
 -module(mod_alternative_uris).
+-moduledoc(#{
+    zotonic_keywords => [
+        "reference", "content_editor", "backend_developer", "module",
+        "routing_and_redirects", "url"
+    ]
+}).
+-moduledoc("
+Redirect alternative paths and hostnames to a resource's current page URL. Use
+this module to keep old links working when content moves or has several addresses.
+Alternative URIs are fallback matches: configured site hostnames and normal
+dispatch rules take precedence.
+
+## Usage
+
+Enable `mod_alternative_uris` for the site. In the resource editor's **Advanced**
+panel, enter one address per line in **Alternative uris**, for example:
+
+```text
+/old-page
+//old.example.com/old-page
+//old.example.com/
+```
+
+These entries define three kinds of alias:
+
+- `/old-page` defines a path on the current site, without restricting it to an
+  alternative hostname.
+- `//old.example.com/old-page` defines both a hostname and an exact path. It
+  matches `/old-page` on `old.example.com`.
+- `//old.example.com/` defines a hostname-wide fallback. The trailing `/` becomes
+  an empty stored path, so any path on that hostname can redirect to this resource.
+  The requested path is not appended to the destination URL.
+
+The leading `//` introduces a hostname without specifying `http:` or `https:`;
+this is called a protocol-relative URL. You can also write
+`https://old.example.com/old-page` or `http://old.example.com/old-page`: all three
+forms define the same hostname/path alias because the scheme is ignored.
+Use `//` or a full HTTP(S) URL when specifying a hostname. A bare
+`old.example.com` is interpreted as a path, not as a hostname.
+
+You can mix these forms in the same field, one per line. Each entry redirects to
+the resource being edited. Alternative hostnames must already resolve to the
+Zotonic server; adding an alias does not configure DNS or HTTPS certificates.
+
+Save the resource. The `alternative_uris` property is indexed during resource
+pivoting, so changes can take a few minutes to affect requests. The admin field
+is disabled when the resource is not editable. There are no module configuration
+settings; aliases are configured per resource.
+
+## Matching and redirects
+
+A path-only entry matches an otherwise unmatched path on the site. A URL entry
+matches an otherwise unmatched hostname and its exact path; an empty path for
+that hostname is a fallback for any path. An exact host/path match is preferred
+over the hostname-only fallback. Hostnames are lowercased, one leading slash is
+removed from paths, and paths are truncated to 190 characters. For URL entries,
+the scheme, query string and fragment do not participate in matching.
+
+Redirects target the resource's `page_url`. New aliases default to temporary
+redirects (`is_permanent = false`); the admin field does not offer a permanence
+setting. Requests that do not match an alias are left to normal dispatch handling.
+
+The module maintains an `alternative_uris` lookup table through
+`m_alternative_uris`. When resources are merged, it combines their alias fields
+if both fields are defined. Deleting a resource also deletes its lookup rows.
+
+The model's direct Erlang functions do not enforce ACLs; resource changes should
+use the normal resource editing APIs and their permission checks.
+").
 -author("Marc Worrell <marc@worrell.nl>").
 
 -mod_title("Alternate Page Uris").
